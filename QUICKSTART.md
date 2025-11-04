@@ -11,12 +11,13 @@ pip install -r requirements.txt
 ### Step 2: Run the Scraper
 
 ```bash
-python injury_scraper.py
+python3 injury_scraper.py
 ```
 
 ### Step 3: Choose Configuration
 
 When prompted, select option **1** for a quick test:
+
 - Scrapes 1 competition
 - 2 clubs per competition
 - 3 players per club
@@ -25,6 +26,7 @@ When prompted, select option **1** for a quick test:
 ## 📊 What You'll Get
 
 A CSV file (`player_injuries.csv`) with columns:
+
 - Player name, club, competition
 - Injury type and dates
 - Days out and games missed
@@ -41,14 +43,17 @@ Sarah Schmidt,VfL Wolfsburg,Bundesliga,Ankle Sprain,12.08.2023,28.08.2023,16,2
 ## ⚙️ Configuration Options
 
 ### Quick Test (Recommended for first run)
+
 - **Time**: 5-10 minutes
 - **Data**: Small sample for testing
 
 ### Medium Scope
+
 - **Time**: 30-60 minutes
 - **Data**: Good sample size for analysis
 
 ### Full Scrape
+
 - **Time**: Several hours
 - **Data**: Complete dataset
 - **Warning**: Very time-consuming!
