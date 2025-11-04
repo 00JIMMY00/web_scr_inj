@@ -190,8 +190,8 @@ class InjuryScraper:
         players = []
         
         try:
-            # Look for player links - they typically contain 'spielerin' in the URL
-            player_elements = self.driver.find_elements(By.CSS_SELECTOR, "a[href*='/spielerin_']")
+            # Look for player links - they typically contain 'spieler' in the URL
+            player_elements = self.driver.find_elements(By.CSS_SELECTOR, "a[href*='/spieler_']")
             
             for element in player_elements:
                 try:
@@ -240,44 +240,64 @@ class InjuryScraper:
             self.driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
             time.sleep(1)
             
-            # Look for injury table - it's typically at the bottom of the page
-            # Try multiple selectors to find the injury table
+            # Look for injury section header first
+            injury_section_found = False
+            try:
+                # Check if there's a "Verletzungshistorie" section
+                page_text = self.driver.page_source.lower()
+                if 'verletzung' in page_text or 'injury' in page_text:
+                    injury_section_found = True
+                    logger.debug(f"Injury section found on page for {player_name}")
+            except:
+                pass
+            
+            # Look for injury table - try multiple selectors
             injury_tables = self.driver.find_elements(By.CSS_SELECTOR, "table.items, table.standard_tabelle, table")
             
-            for table in injury_tables:
+            logger.debug(f"Found {len(injury_tables)} tables on page for {player_name}")
+            
+            for idx, table in enumerate(injury_tables):
                 try:
                     # Check if this is the injury table by looking for relevant headers
                     headers = table.find_elements(By.TAG_NAME, "th")
                     header_texts = [h.text.strip().lower() for h in headers]
                     
+                    logger.debug(f"Table {idx} headers: {header_texts}")
+                    
                     # Look for injury-related keywords in headers
-                    injury_keywords = ['verletzung', 'injury', 'ausfall', 'von', 'bis', 'tage']
+                    injury_keywords = ['verletzung', 'injury', 'ausfall', 'von', 'bis', 'tage', 'datum']
                     if any(keyword in ' '.join(header_texts) for keyword in injury_keywords):
+                        logger.debug(f"Potential injury table found (table {idx})")
                         # This is likely the injury table
                         rows = table.find_elements(By.TAG_NAME, "tr")[1:]  # Skip header row
+                        
+                        logger.debug(f"Table has {len(rows)} data rows")
                         
                         for row in rows:
                             try:
                                 cells = row.find_elements(By.TAG_NAME, "td")
                                 
-                                if len(cells) >= 3:  # Ensure we have enough data
+                                if len(cells) >= 4:  # Need at least season, from, to, injury
+                                    # ACTUAL table structure: Season | From | To | Injury | Days | Games
                                     injury_record = {
                                         'player_name': player_name,
                                         'club_name': club_name,
                                         'competition_name': competition_name,
                                         'player_url': player_url,
-                                        'injury_type': cells[0].text.strip() if len(cells) > 0 else '',
+                                        'season': cells[0].text.strip() if len(cells) > 0 else '',
                                         'from_date': cells[1].text.strip() if len(cells) > 1 else '',
                                         'to_date': cells[2].text.strip() if len(cells) > 2 else '',
-                                        'days_out': cells[3].text.strip() if len(cells) > 3 else '',
-                                        'games_missed': cells[4].text.strip() if len(cells) > 4 else '',
-                                        'additional_info': cells[5].text.strip() if len(cells) > 5 else '',
+                                        'injury_type': cells[3].text.strip() if len(cells) > 3 else '',
+                                        'days_out': cells[4].text.strip() if len(cells) > 4 else '',
+                                        'games_missed': cells[5].text.strip() if len(cells) > 5 else '',
+                                        'additional_info': cells[6].text.strip() if len(cells) > 6 else '',
                                         'scraped_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                                     }
                                     
                                     # Only add if injury type is not empty
                                     if injury_record['injury_type']:
                                         injuries.append(injury_record)
+                                        logger.debug(f"Added injury: {injury_record['injury_type']}")
                                         
                             except Exception as e:
                                 logger.debug(f"Error parsing injury row: {e}")
@@ -288,8 +308,11 @@ class InjuryScraper:
                             break  # Found the injury table, no need to check other tables
                             
                 except Exception as e:
-                    logger.debug(f"Error checking table: {e}")
+                    logger.debug(f"Error checking table {idx}: {e}")
                     continue
+            
+            if not injuries and injury_section_found:
+                logger.debug(f"Injury section exists but no injuries extracted for {player_name}")
                     
         except Exception as e:
             logger.error(f"Error extracting injury data for {player_name}: {e}")
